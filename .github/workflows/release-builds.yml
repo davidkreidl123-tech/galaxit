@@ -19,7 +19,7 @@ env:
 
 jobs:
   mac:
-    runs-on: macos-14
+    runs-on: macos-latest # Apple Silicon; baut arm64 und x64
     steps:
       - uses: actions/checkout@v4
         with:
