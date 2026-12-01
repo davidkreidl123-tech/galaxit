@@ -63,6 +63,8 @@ body.has-doc .brand-logo, body.has-doc .update-logo { animation: none; }
   background: linear-gradient(180deg, rgba(5, 3, 15, 0.85), rgba(5, 3, 15, 0));
 }
 .brand { display: flex; align-items: center; gap: 9px; }
+/* macOS: Fensterknöpfe (Ampel) sitzen links – Platz lassen, rechts brauchen wir keinen */
+body.platform-darwin .titlebar { padding: 0 14px 0 84px; }
 .brand-logo { width: 28px; height: 28px; filter: drop-shadow(0 0 8px rgba(139, 92, 255, 0.8)); animation: bob 6s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-2px) rotate(-6deg); } }
 .wordmark {

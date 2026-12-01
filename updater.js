@@ -1,13 +1,35 @@
-// Galaxit-Updater: prüft GitHub-Releases, lädt das Windows-ZIP und tauscht die App-Dateien aus.
+// Galaxit-Updater: prüft GitHub-Releases, lädt das passende Paket und tauscht die App aus.
+//   Windows: Galaxit-win-x64-vX.zip        → Ordner ersetzen (Installer via WMI)
+//   macOS:   Galaxit-mac-<arm64|x64>-vX.zip → Galaxit.app ersetzen (Shell-Skript)
+//   Linux:   Galaxit-linux-x86_64-vX.AppImage → AppImage-Datei ersetzen
 const { app, net, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const pkg = require('./package.json');
 const REPO = pkg.galaxit && pkg.galaxit.repo; // "owner/galaxit"
-const ASSET = /^Galaxit-win-x64.*\.zip$/i;
+const ASSET = {
+  win32: /^Galaxit-win-x64.*\.zip$/i,
+  darwin: new RegExp(`^Galaxit-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.*\\.zip$`, 'i'),
+  linux: /^Galaxit-linux-x86_64.*\.AppImage$/i,
+}[process.platform];
+
+/** .app-Bundle, in dem Galaxit auf dem Mac läuft */
+const macAppPath = () => process.execPath.replace(/\/Contents\/MacOS\/[^/]+$/, '');
+
+/** Kann diese Installation sich selbst aktualisieren? (sonst nur Hinweis + Download-Seite) */
+function canAutoUpdate() {
+  if (!app.isPackaged || !ASSET) return false;
+  if (process.platform === 'linux') return !!process.env.APPIMAGE; // nur die AppImage-Version
+  if (process.platform === 'darwin') {
+    const p = macAppPath();
+    if (!p.endsWith('.app') || p.startsWith('/Volumes/')) return false; // läuft direkt aus dem DMG/ZIP-Laufwerk
+    try { fs.accessSync(path.dirname(p), fs.constants.W_OK); return true; } catch { return false; }
+  }
+  return true;
+}
 
 function cmpVersion(a, b) {
   const pa = String(a).replace(/^v/, '').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
@@ -30,9 +52,10 @@ async function check() {
   if (!REPO) return { available: false, current, error: 'Kein Repository konfiguriert' };
   const rel = await fetchJson(`https://api.github.com/repos/${REPO}/releases/latest`);
   const latest = String(rel.tag_name || '').replace(/^v/, '');
-  const asset = (rel.assets || []).find((a) => ASSET.test(a.name));
+  const asset = ASSET && (rel.assets || []).find((a) => ASSET.test(a.name));
   return {
     available: !!asset && cmpVersion(latest, current) > 0,
+    canAutoUpdate: canAutoUpdate(),
     current, latest,
     notes: rel.body || '',
     url: asset && asset.browser_download_url,
@@ -46,7 +69,7 @@ async function download(info, onProgress) {
   const dir = path.join(app.getPath('temp'), 'galaxit-update');
   await fsp.rm(dir, { recursive: true, force: true });
   await fsp.mkdir(dir, { recursive: true });
-  const zip = path.join(dir, 'update.zip');
+  const zip = path.join(dir, process.platform === 'linux' ? 'update.AppImage' : 'update.zip');
   const res = await net.fetch(info.url, { headers: { 'User-Agent': 'Galaxit-Updater' } });
   if (!res.ok || !res.body) throw new Error(`Download fehlgeschlagen (${res.status})`);
   const total = Number(res.headers.get('content-length')) || info.size || 0;
@@ -65,9 +88,67 @@ async function download(info, onProgress) {
   return { dir, zip };
 }
 
-/** Schreibt ein Hilfsskript, das nach dem Beenden die Dateien ersetzt und Galaxit neu startet. */
-async function installAndRestart({ dir, zip }) {
-  if (!app.isPackaged) throw new Error('Updates werden nur in der installierten App eingespielt.');
+/** Neue Version einspielen. Danach schließt main.js das Fenster; Galaxit startet neu. */
+async function installAndRestart(dl) {
+  if (!canAutoUpdate()) throw new Error('Diese Installation kann sich nicht selbst aktualisieren – bitte die neue Version von der Download-Seite holen.');
+  if (process.platform === 'linux') return installLinux(dl);
+  if (process.platform === 'darwin') return installMac(dl);
+  return installWindows(dl);
+}
+
+// Linux (AppImage): Datei atomar ersetzen. Unter Linux darf eine laufende Datei überschrieben
+// werden (der laufende Prozess behält die alte). Neustart übernimmt Electron beim Beenden.
+async function installLinux({ zip }) {
+  const target = process.env.APPIMAGE;
+  const tmp = `${target}.galaxit-new`;
+  await fsp.copyFile(zip, tmp);
+  await fsp.chmod(tmp, 0o755);
+  await fsp.rename(tmp, target);
+  app.relaunch({ execPath: target, args: ['--updated'] });
+  return true;
+}
+
+const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, (e, out, err) => (e ? rej(new Error(err || e.message)) : res(out))));
+
+// macOS: ZIP mit ditto entpacken (erhält Signatur & Symlinks), dann nach dem Beenden per
+// Shell-Skript das .app-Bundle tauschen. Unter macOS überlebt ein detached-Prozess das Beenden.
+async function installMac({ dir, zip }) {
+  const appPath = macAppPath();
+  const x = path.join(dir, 'x');
+  await fsp.rm(x, { recursive: true, force: true });
+  await run('/usr/bin/ditto', ['-x', '-k', zip, x]);
+  const fresh = path.join(x, 'Galaxit.app');
+  if (!fs.existsSync(fresh)) throw new Error('Galaxit.app nicht im Update gefunden');
+  await run('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', fresh]).catch(() => {});
+  const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+  const started = path.join(dir, 'started.txt');
+  const log = path.join(dir, 'update.log');
+  const sh = path.join(dir, 'apply-update.sh');
+  await fsp.writeFile(sh, `#!/bin/sh
+date > ${q(started)}
+exec >> ${q(log)} 2>&1
+i=0; while kill -0 ${process.pid} 2>/dev/null && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done
+sleep 0.5
+rm -rf ${q(appPath + '.old')}
+if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(fresh)} ${q(appPath)}; then
+  rm -rf ${q(appPath + '.old')}; echo "Update erfolgreich"
+else
+  [ -d ${q(appPath + '.old')} ] && [ ! -d ${q(appPath)} ] && mv ${q(appPath + '.old')} ${q(appPath)}
+  echo "FEHLER beim Austausch – alte Version wiederhergestellt"
+fi
+open -n ${q(appPath)} --args --updated && echo "Galaxit neu gestartet"
+`, { mode: 0o755 });
+  await fsp.rm(started, { force: true });
+  spawn('/bin/sh', [sh], { detached: true, stdio: 'ignore' }).unref();
+  for (let i = 0; i < 100; i++) {
+    if (fs.existsSync(started)) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('Das Installationsskript ist nicht gestartet. Galaxit bleibt offen.');
+}
+
+/** Windows: Hilfsskript, das nach dem Beenden die Dateien ersetzt und Galaxit neu startet. */
+async function installWindows({ dir, zip }) {
   const target = path.dirname(process.execPath);
   const exe = process.execPath;
   const log = path.join(dir, 'update.log');
@@ -142,4 +223,4 @@ try {
 
 function openReleasePage(url) { if (url) shell.openExternal(url); }
 
-module.exports = { check, download, installAndRestart, openReleasePage, cmpVersion, REPO };
+module.exports = { check, download, installAndRestart, openReleasePage, cmpVersion, canAutoUpdate, REPO };

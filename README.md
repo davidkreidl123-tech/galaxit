@@ -4,11 +4,25 @@ PDF-Reader im Weltraum-Look, mit Autosave. Geschrieben in **JavaScript** (Electr
 
 ## Herunterladen
 Neueste Version unter **[Releases](https://github.com/davidkreidl123-tech/galaxit/releases/latest)**:
-`Galaxit-win-x64-vX.Y.Z.zip` an einen Ort mit **kurzem Pfad** entpacken
-(z. B. `%LOCALAPPDATA%\Programs`) → `Galaxit\Galaxit.exe` starten.
-Tipp: Rechtsklick auf eine PDF → *Öffnen mit* → `Galaxit.exe`.
+
+| System | Datei | So geht's |
+|---|---|---|
+| **Windows** | `Galaxit-win-x64-vX.Y.Z.zip` | an einen Ort mit **kurzem Pfad** entpacken (z. B. `%LOCALAPPDATA%\Programs`) → `Galaxit\Galaxit.exe` |
+| **macOS** (Apple Silicon M1–M4) | `Galaxit-mac-arm64-vX.Y.Z.zip` | entpacken → `Galaxit.app` in **Programme** ziehen |
+| **macOS** (Intel) | `Galaxit-mac-x64-vX.Y.Z.zip` | wie oben |
+| **Linux** (x86-64) | `Galaxit-linux-x86_64-vX.Y.Z.AppImage` | `chmod +x Galaxit-*.AppImage` → starten |
+
+**macOS – erster Start:** Galaxit ist nicht bei Apple notariell beglaubigt (das kostet 99 $/Jahr).
+macOS warnt deshalb beim ersten Öffnen. Einmalig: *Systemeinstellungen → Datenschutz & Sicherheit →
+„Dennoch öffnen“* (ältere macOS: Rechtsklick auf Galaxit → *Öffnen*). Danach startet es normal.
+
+**Linux:** Falls das AppImage nicht startet, fehlt meist FUSE: `sudo apt install libfuse2`
+(Ubuntu 22.04) bzw. `libfuse2t64` (Ubuntu 24.04+).
+
+Tipp: Rechtsklick auf eine PDF → *Öffnen mit* → Galaxit.
 
 ## Automatische Updates
+Funktioniert unter Windows, macOS (wenn `Galaxit.app` in *Programme* liegt) und Linux (AppImage).
 Galaxit prüft beim Start und danach alle 6 Stunden das neueste GitHub-Release.
 Gibt es eine neuere Version, erscheint unten rechts eine Karte → **Jetzt aktualisieren**
 lädt das ZIP mit Fortschrittsbalken → **Neu starten & installieren** speichert deine Arbeit,

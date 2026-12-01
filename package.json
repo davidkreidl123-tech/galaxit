@@ -1,33 +1,82 @@
 {
-    "name": "galaxit",
+  "name": "galaxit",
+  "productName": "Galaxit",
+  "version": "1.2.0",
+  "description": "Galaxit - PDF-Reader im Weltraum-Look mit Autosave",
+  "main": "main.js",
+  "author": "davidkreidl123-tech",
+  "license": "MIT",
+  "repository": "https://github.com/davidkreidl123-tech/galaxit",
+  "galaxit": {
+    "repo": "davidkreidl123-tech/galaxit"
+  },
+  "scripts": {
+    "start": "electron .",
+    "build": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "install-app": "powershell -ExecutionPolicy Bypass -File scripts/install.ps1",
+    "icon": "node scripts/build-icon.js",
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never"
+  },
+  "dependencies": {
+    "docx": "^9.1.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/deu": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8",
+    "png-to-ico": "^2.1.8",
+    "rcedit": "^3.1.0",
+    "sharp": "^0.33.5"
+  },
+  "build": {
+    "appId": "io.github.davidkreidl123tech.galaxit",
     "productName": "Galaxit",
-    "version": "1.1.1",
-    "description": "Galaxit - PDF-Reader im Weltraum-Look mit Autosave",
-    "main": "main.js",
-    "author": "davidkreidl123-tech",
-    "license": "MIT",
-    "repository": "https://github.com/davidkreidl123-tech/galaxit",
-    "galaxit": {
-        "repo": "davidkreidl123-tech/galaxit"
+    "copyright": "Copyright Â© 2026 davidkreidl123-tech",
+    "asar": false,
+    "directories": {
+      "output": "dist-eb"
     },
-    "scripts": {
-        "start": "electron .",
-        "build": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
-        "install-app": "powershell -ExecutionPolicy Bypass -File scripts/install.ps1",
-        "icon": "node scripts/build-icon.js"
+    "files": [
+      "main.js",
+      "preload.js",
+      "updater.js",
+      "package.json",
+      "renderer/**",
+      "assets/**",
+      "!assets/icon.ico",
+      "!**/*.map",
+      "!**/*.d.ts",
+      "!**/*.md",
+      "!node_modules/pdfjs-dist/legacy/**",
+      "!node_modules/pdfjs-dist/types/**",
+      "!node_modules/pdfjs-dist/web/**",
+      "!node_modules/pdfjs-dist/image_decoders/**"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF-Dokument",
+        "role": "Viewer",
+        "mimeType": "application/pdf"
+      }
+    ],
+    "mac": {
+      "target": "dir",
+      "icon": "assets/icon-1024.png",
+      "category": "public.app-category.productivity",
+      "identity": null
     },
-    "dependencies": {
-        "@tesseract.js-data/deu": "^1.0.0",
-        "@tesseract.js-data/eng": "^1.0.0",
-        "docx": "^9.1.0",
-        "electron": "^33.2.1",
-        "pdf-lib": "^1.17.1",
-        "pdfjs-dist": "^4.10.38",
-        "tesseract.js": "^5.1.1"
-    },
-    "devDependencies": {
-        "png-to-ico": "^2.1.8",
-        "rcedit": "^3.1.0",
-        "sharp": "^0.33.5"
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon-1024.png",
+      "category": "Office",
+      "synopsis": "PDF-Reader im Weltraum-Look mit Autosave",
+      "artifactName": "Galaxit-linux-x86_64-v${version}.${ext}"
     }
+  }
 }

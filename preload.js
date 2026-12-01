@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('galaxit', {
+  platform: process.platform,
   getPendingFile: () => ipcRenderer.invoke('get-pending-file'),
   openDialog: () => ipcRenderer.invoke('open-dialog'),
   saveDialog: (p) => ipcRenderer.invoke('save-dialog', p),

@@ -1,5 +1,6 @@
 // Galaxit – Hauptprozess (Fenster, Dateizugriff, Autosave-Backend)
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, Menu } = require('electron');
+const IS_MAC = process.platform === 'darwin';
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -24,9 +25,18 @@ let win = null;
 let pendingFile = null;
 
 function fileFromArgv(argv) {
-  const f = argv.slice(1).find((a) => /\.pdf$/i.test(a) && fs.existsSync(a));
+  const f = argv.slice(1).find((a) => /\.(pdf|jpe?g|png)$/i.test(a) && fs.existsSync(a));
   return f ? path.resolve(f) : null;
 }
+
+// macOS: Dateien aus dem Finder kommen als Ereignis, nicht als Kommandozeile
+app.on('open-file', (e, file) => {
+  e.preventDefault();
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('open-path', file);
+    win.show();
+  } else pendingFile = file;
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -51,8 +61,10 @@ function createWindow() {
     backgroundColor: '#05030f',
     title: 'Galaxit',
     icon: path.join(__dirname, 'assets', 'icon.png'),
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#cfc8ff', height: 44 },
+    // Windows/Linux: eigene Leiste mit eingeblendeten Fensterknöpfen rechts; macOS: Ampel links im Inhalt
+    ...(IS_MAC
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 15 } }
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#cfc8ff', height: 44 } }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -61,7 +73,12 @@ function createWindow() {
       sandbox: false,
     },
   });
-  win.removeMenu();
+  // macOS braucht ein Programmmenü, sonst gehen Cmd+Q, Cmd+C/V/X/A in Textfeldern nicht
+  if (IS_MAC) {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },
+    ]));
+  } else win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => win.show());
 
@@ -199,7 +216,8 @@ async function checkForUpdates(manual = false) {
 }
 
 ipcMain.handle('app-info', () => ({
-  version: app.getVersion(), repo: updater.REPO, packaged: app.isPackaged,
+  version: app.getVersion(), repo: updater.REPO, packaged: app.isPackaged, platform: process.platform,
+  canAutoUpdate: updater.canAutoUpdate(),
   justUpdated: process.argv.includes('--updated'),
 }));
 ipcMain.handle('update-check', () => checkForUpdates(true));
@@ -260,7 +278,7 @@ ipcMain.handle('print-pages', async (_e, pages) => {
 });
 
 app.whenReady().then(() => {
-  pendingFile = fileFromArgv(process.argv);
+  pendingFile = pendingFile || fileFromArgv(process.argv); // macOS: evtl. schon per open-file gesetzt
   createWindow();
   if (app.isPackaged && !process.env.GALAXIT_SCREENSHOT) {
     setTimeout(() => checkForUpdates(false), 6000);

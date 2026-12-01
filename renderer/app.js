@@ -1457,7 +1457,7 @@ function showUpdate(info) {
   $('#updateSub').textContent = `Du hast ${info.current}${info.size ? ` · ${(info.size / 1048576).toFixed(0)} MB` : ''}`;
   $('#updateNotes').textContent = (info.notes || '').trim().slice(0, 600);
   $('#updateBar').hidden = true;
-  $('#updateBtn').textContent = 'Jetzt aktualisieren';
+  $('#updateBtn').textContent = info.canAutoUpdate ? 'Jetzt aktualisieren' : 'Download-Seite öffnen';
   $('#updateBtn').disabled = false;
   $('#updateCard').hidden = false;
   $('#updateState').textContent = `Version ${info.latest} verfügbar`;
@@ -1473,6 +1473,7 @@ async function startUpdate() {
     return;
   }
   if (U.phase !== 'available') return;
+  if (!U.info.canAutoUpdate) { if (U.info.page) api.openExternal(U.info.page); return; }
   U.phase = 'downloading';
   $('#updateBar').hidden = false;
   $('#updateFill').style.width = '0%';
@@ -2018,6 +2019,12 @@ api.onOpenPath((p) => openMany([p]));
 
 // ------------------------------------------------------------ Start
 (async () => {
+  document.body.classList.add(`platform-${api.platform}`);
+  if (api.platform === 'darwin') {
+    // Mac-Tastatur: Kürzel als ⌘ statt „Strg“ anzeigen
+    document.querySelectorAll('[data-tip]').forEach((el) => { el.dataset.tip = el.dataset.tip.replace(/Strg\s?/g, '⌘'); });
+    document.querySelectorAll('kbd').forEach((el) => { el.textContent = el.textContent.replace(/Strg\s?/g, '⌘'); });
+  }
   hydrateIcons();
   const saved = await api.loadSettings();
   S.settings = { ...S.settings, ...saved, colors: { ...S.settings.colors, ...(saved.colors || {}) } };

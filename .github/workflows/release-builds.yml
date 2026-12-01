@@ -1,0 +1,95 @@
+# Baut Galaxit für macOS (Apple Silicon + Intel) und Linux (AppImage), testet die gebauten Apps
+# und hängt die Pakete an das GitHub-Release. Die Windows-Version lädt scripts/release.ps1 hoch.
+name: Release-Builds (macOS & Linux)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, z. B. v1.2.0'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Bauen (arm64 + x64)
+        run: npm run dist:mac
+      - name: Ad-hoc signieren und zippen
+        run: |
+          VER="${TAG#v}"
+          for ARCH in arm64 x64; do
+            DIR="dist-eb/mac-$ARCH"; [ "$ARCH" = x64 ] && DIR="dist-eb/mac"
+            APP="$DIR/Galaxit.app"
+            codesign --force --deep --sign - "$APP"
+            codesign --verify --deep --strict "$APP"
+            ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-eb/Galaxit-mac-$ARCH-v$VER.zip"
+          done
+          ls -la dist-eb
+      - name: Rauchtest (Apple Silicon)
+        run: |
+          sed "s#__TESTS__#$GITHUB_WORKSPACE/tests#g" tests/smoke-eval.js > "$RUNNER_TEMP/eval.js"
+          export GALAXIT_SCREENSHOT="$RUNNER_TEMP/galaxit-mac.png" GALAXIT_PROFILE="$RUNNER_TEMP/profile" \
+                 GALAXIT_EVAL_FILE="$RUNNER_TEMP/eval.js" GALAXIT_DELAY=2500 GALAXIT_WAIT=2500
+          "dist-eb/mac-arm64/Galaxit.app/Contents/MacOS/Galaxit" 2>&1 | tee "$RUNNER_TEMP/smoke.log" || true
+          grep -q "SMOKE RESULT pass" "$RUNNER_TEMP/smoke.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-mac
+          path: ${{ runner.temp }}/galaxit-mac.png
+          if-no-files-found: ignore
+      - name: An Release anhängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist-eb/Galaxit-mac-*.zip --clobber
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Bauen (AppImage)
+        run: npm run dist:linux
+      - name: Rauchtest (virtueller Bildschirm)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgbm1 libasound2 > /dev/null
+          APPIMAGE=$(ls dist-eb/Galaxit-linux-x86_64-*.AppImage)
+          chmod +x "$APPIMAGE"
+          sed "s#__TESTS__#$GITHUB_WORKSPACE/tests#g" tests/smoke-eval.js > "$RUNNER_TEMP/eval.js"
+          export GALAXIT_SCREENSHOT="$RUNNER_TEMP/galaxit-linux.png" GALAXIT_PROFILE="$RUNNER_TEMP/profile" \
+                 GALAXIT_EVAL_FILE="$RUNNER_TEMP/eval.js" GALAXIT_DELAY=2500 GALAXIT_WAIT=2500
+          xvfb-run -a -s "-screen 0 1440x900x24" "$APPIMAGE" --appimage-extract-and-run --no-sandbox 2>&1 | tee "$RUNNER_TEMP/smoke.log" || true
+          grep -q "SMOKE RESULT pass" "$RUNNER_TEMP/smoke.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-linux
+          path: ${{ runner.temp }}/galaxit-linux.png
+          if-no-files-found: ignore
+      - name: An Release anhängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist-eb/Galaxit-linux-x86_64-*.AppImage --clobber
