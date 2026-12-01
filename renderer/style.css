@@ -69,12 +69,38 @@ body.has-doc .brand-logo, body.has-doc .update-logo { animation: none; }
   font: 700 15px/1 var(--font-display); letter-spacing: 0.32em;
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.doc-pill {
-  margin-left: 8px; padding: 5px 14px; border-radius: 99px; max-width: 40vw;
-  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px;
+/* ---------- Tabs ---------- */
+.tabs {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; margin-left: 10px;
+  overflow-x: auto; scrollbar-width: none; height: 100%;
 }
-.doc-name { opacity: 0.9; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab, .tab-add { -webkit-app-region: no-drag; }
+.tab {
+  position: relative; display: flex; align-items: center; gap: 7px; flex: 0 1 200px; min-width: 96px; height: 30px;
+  padding: 0 6px 0 12px; border-radius: 10px; cursor: pointer; font-size: 12.5px; color: var(--muted);
+  background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; transition: background .15s, color .15s, border-color .2s;
+}
+.tab:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+.tab.active {
+  color: #fff; background: linear-gradient(135deg, rgba(0, 240, 255, 0.14), rgba(139, 92, 255, 0.28) 60%, rgba(255, 95, 210, 0.18));
+  border-color: rgba(139, 92, 255, 0.55); box-shadow: 0 0 16px rgba(139, 92, 255, 0.3);
+}
+.tab-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: rgba(0, 240, 255, 0.55); }
+.tab.dirty .tab-dot { background: var(--pink); box-shadow: 0 0 8px var(--pink); }
+.tab-x {
+  width: 20px; height: 20px; flex: none; border: 0; border-radius: 6px; background: transparent; color: inherit;
+  cursor: pointer; font-size: 15px; line-height: 1; opacity: 0; transition: opacity .15s, background .15s;
+}
+.tab:hover .tab-x, .tab.active .tab-x { opacity: .7; }
+.tab-x:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.12); }
+.tab-add {
+  width: 30px; height: 30px; flex: none; border: 1px dashed var(--line); border-radius: 10px; background: transparent;
+  color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1;
+}
+.tab-add:hover { color: #fff; border-color: rgba(0, 240, 255, .6); box-shadow: 0 0 12px rgba(0, 240, 255, .3); }
+body:not(.has-doc) .tabs { visibility: hidden; }
 
 /* Autosave-Anzeige */
 .sync {
@@ -167,16 +193,17 @@ body:not(.has-doc) .dock { opacity: 0; pointer-events: none; }
 .page {
   position: relative; flex: none; background: #fff; border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(139, 92, 255, 0.25);
+}
+.page.rise {
   animation: rise .5s cubic-bezier(.2, .8, .2, 1) both;
 }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
-.page canvas.render { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; }
+.page .render { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; }
+/* Platzhalter bewusst statisch: ein endloser Schimmer auf jeder ungeladenen Seite hielt die CPU dauerhaft beschäftigt */
 .page .loading {
-  position: absolute; inset: 0; display: grid; place-items: center; color: #b9b2e6; font-size: 12px;
-  background: linear-gradient(110deg, #f3f1ff 30%, #fbfaff 50%, #f3f1ff 70%); background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite; border-radius: 4px;
+  position: absolute; inset: 0; display: grid; place-items: center; color: #c9c3ee; font-size: 12px;
+  background: #f6f4ff; border-radius: 4px;
 }
-@keyframes shimmer { to { background-position: -200% 0; } }
 .page .num {
   position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%);
   font-size: 11px; letter-spacing: .12em; color: var(--muted);
@@ -189,7 +216,11 @@ body:not(.has-doc) .dock { opacity: 0; pointer-events: none; }
 body[data-tool="highlight"] .page .catcher,
 body[data-tool="pen"] .page .catcher,
 body[data-tool="text"] .page .catcher,
-body[data-tool="note"] .page .catcher { display: block; cursor: crosshair; }
+body[data-tool="note"] .page .catcher,
+body[data-tool="sign"] .page .catcher,
+body[data-tool="redact"] .page .catcher { display: block; cursor: crosshair; }
+body[data-tool="sign"] .page .catcher { cursor: copy; }
+.modal .muted { white-space: pre-line; }
 body[data-tool="text"] .page .catcher { cursor: text; }
 body[data-tool="note"] .page .catcher { cursor: copy; }
 body[data-tool="eraser"] .page svg.ink .ann,
@@ -237,6 +268,81 @@ body:not([data-tool="select"]) .textLayer { pointer-events: none; }
 .thumb:hover { background: rgba(255, 255, 255, 0.06); }
 .thumb.active { background: rgba(139, 92, 255, 0.22); box-shadow: 0 0 0 1.5px rgba(139, 92, 255, .8), 0 0 22px rgba(139, 92, 255, .45); }
 .thumb.active span { color: #fff; }
+.thumb.selected { background: rgba(0, 240, 255, 0.12); box-shadow: 0 0 0 1.5px rgba(0, 240, 255, .7); }
+.thumb.selected.active { box-shadow: 0 0 0 1.5px rgba(0, 240, 255, .9), 0 0 22px rgba(139, 92, 255, .45); }
+.thumb.drop-before::before, .thumb.drop-after::after {
+  content: ""; position: absolute; left: 4px; right: 4px; height: 3px; border-radius: 3px;
+  background: var(--cyan); box-shadow: 0 0 10px var(--cyan);
+}
+.thumb.drop-before::before { top: -9px; }
+.thumb.drop-after::after { bottom: -9px; }
+.thumb-tools {
+  position: absolute; top: 8px; right: 8px; display: flex; gap: 3px; opacity: 0; transition: opacity .15s;
+}
+.thumb:hover .thumb-tools { opacity: 1; }
+.thumb-tools button {
+  width: 24px; height: 24px; border: 0; border-radius: 7px; cursor: pointer; font-size: 13px; line-height: 1;
+  background: rgba(16, 10, 42, .92); color: #e9e4ff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+.thumb-tools button:hover { background: var(--violet); color: #fff; }
+.thumb-tools button[data-op="del"]:hover { background: #ff3b5c; }
+.sidebar-head { display: flex; justify-content: space-between; align-items: center; }
+.sel-info { letter-spacing: 0; text-transform: none; color: var(--cyan); }
+.side-actions { display: flex; justify-content: space-between; padding: 0 10px; }
+.side-actions .sbtn { width: 30px; }
+.side-hint { padding: 4px 16px 6px; font-size: 11px; }
+
+/* Menü */
+.menu {
+  position: fixed; z-index: 55; min-width: 260px; padding: 6px; border-radius: 14px;
+  background: var(--glass-strong); border: 1px solid var(--line); box-shadow: 0 16px 50px rgba(0, 0, 0, .55);
+  animation: drop .18s ease-out;
+}
+.menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ink); cursor: pointer; text-align: left; font-size: 13px;
+}
+.menu button:hover { background: rgba(139, 92, 255, .25); }
+.menu button svg { width: 17px; height: 17px; color: var(--cyan); flex: none; }
+.menu button kbd { margin-left: auto; font: 11px var(--font); color: var(--muted); }
+.menu hr { border: 0; border-top: 1px solid var(--faint); margin: 5px 4px; }
+.menu .menu-label { padding: 6px 10px 2px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+
+/* Schwärzen */
+.redact-box { fill: rgba(0, 0, 0, .55); stroke: #ff3b5c; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.redact-bar {
+  position: fixed; z-index: 26; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 99px;
+  background: var(--glass-strong); border: 1px solid rgba(255, 59, 92, .5); box-shadow: 0 0 30px rgba(255, 59, 92, .25);
+  font-size: 13px;
+}
+.pill-btn.danger { background: linear-gradient(100deg, #ff3b5c, #ff5fd2); box-shadow: 0 4px 18px rgba(255, 59, 92, .45); }
+
+/* Unterschrift */
+.sign-pad {
+  width: 100%; height: 180px; border-radius: 12px; background: #fff; cursor: crosshair; touch-action: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+.sign-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.sign-preview { height: 46px; max-width: 180px; background: #fff; border-radius: 8px; padding: 4px; }
+
+/* Formularfelder (PDF.js AnnotationLayer) */
+.annotationLayer { position: absolute; inset: 0; z-index: 4; pointer-events: none; transform-origin: 0 0; }
+.annotationLayer section { position: absolute; pointer-events: auto; box-sizing: border-box; transform-origin: 0 0; }
+.annotationLayer :is(.textWidgetAnnotation, .choiceWidgetAnnotation, .buttonWidgetAnnotation) :is(input, textarea, select) {
+  position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; margin: 0; padding: 0 3px;
+  font: calc(9px * var(--scale-factor)) Helvetica, Arial, sans-serif; color: #111; vertical-align: top;
+  background: rgba(0, 240, 255, .12); border: 1px solid rgba(139, 92, 255, .45); border-radius: 2px; user-select: text;
+}
+.annotationLayer textarea { resize: none; padding-top: 2px; }
+.annotationLayer :is(input, textarea, select):focus { background: rgba(255, 255, 255, .95); outline: 2px solid var(--violet); }
+.annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) input { appearance: auto; accent-color: var(--violet); background: none; border: 0; }
+.annotationLayer .linkAnnotation > a { position: absolute; inset: 0; cursor: pointer; }
+.annotationLayer .linkAnnotation > a:hover { background: rgba(0, 240, 255, .15); box-shadow: 0 0 0 1px rgba(0, 240, 255, .5); }
+.annotationLayer .popupAnnotation, .annotationLayer .popup { display: none; }
+body:not([data-tool="select"]) .annotationLayer section { pointer-events: none; }
+
+.toast.busy::before { background: var(--violet); box-shadow: 0 0 10px var(--violet); animation: pulse 1s ease-in-out infinite; }
 
 /* ---------- Startbildschirm ---------- */
 .welcome {
@@ -259,7 +365,7 @@ body.has-doc .welcome { display: none; }
 .hero-title {
   margin: 40px 0 6px; font: 800 64px/1 var(--font-display); letter-spacing: 0.28em; padding-left: .28em;
   background: var(--grad); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: sheen 8s ease-in-out infinite; filter: drop-shadow(0 0 30px rgba(139, 92, 255, .45));
+  background-position: 30% 0; filter: drop-shadow(0 0 30px rgba(139, 92, 255, .45)); /* statisch: animierter Verlauf + Filter = Neuzeichnen in jedem Frame */
 }
 @keyframes sheen { 50% { background-position: 100% 0; } }
 .hero-sub { margin: 6px 0 30px; color: var(--muted); font-size: 16px; }

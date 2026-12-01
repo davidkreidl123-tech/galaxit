@@ -22,5 +22,9 @@ contextBridge.exposeInMainWorld('galaxit', {
   downloadUpdate: () => ipcRenderer.invoke('update-download'),
   installUpdate: () => ipcRenderer.invoke('update-install'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  chooseFolder: () => ipcRenderer.invoke('choose-folder'),
+  saveDialogExt: (p, name, ext) => ipcRenderer.invoke('save-dialog-ext', p, name, ext),
+  joinPath: (...parts) => ipcRenderer.invoke('join-path', ...parts),
+  printPages: (pages) => ipcRenderer.invoke('print-pages', pages),
   onUpdateStatus: (cb) => ipcRenderer.on('update-status', (_e, s) => cb(s)),
 });

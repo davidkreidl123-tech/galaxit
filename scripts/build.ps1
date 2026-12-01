@@ -18,7 +18,11 @@ Remove-Item "$out\resources\default_app.asar" -ErrorAction SilentlyContinue
 Rename-Item "$out\electron.exe" 'Galaxit.exe'
 
 $app = "$out\resources\app"
-New-Item -ItemType Directory -Force "$app\node_modules\pdfjs-dist", "$app\node_modules\pdf-lib" | Out-Null
+New-Item -ItemType Directory -Force "$app\node_modules\pdfjs-dist", "$app\node_modules\pdf-lib", "$app\node_modules\docx\build", "$app\node_modules\tesseract.js\dist", "$app\node_modules\tesseract.js-core" | Out-Null
+# Word-Export und Texterkennung (nur die Laufzeitdateien)
+Copy-Item "$root\node_modules\docx\build\index.iife.js" "$app\node_modules\docx\build\"
+Copy-Item "$root\node_modules\tesseract.js\dist\tesseract.min.js", "$root\node_modules\tesseract.js\dist\worker.min.js" "$app\node_modules\tesseract.js\dist\"
+Copy-Item "$root\node_modules\tesseract.js-core\*.js", "$root\node_modules\tesseract.js-core\*.wasm" "$app\node_modules\tesseract.js-core\"
 [ordered]@{ name = 'galaxit'; productName = 'Galaxit'; version = $ver; main = 'main.js'; galaxit = $pkg.galaxit } |
   ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$app\package.json"
 Copy-Item "$root\main.js", "$root\preload.js", "$root\updater.js" $app

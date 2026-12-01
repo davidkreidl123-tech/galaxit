@@ -29,12 +29,23 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.1.0 -Not
 ```
 
 ## Funktionen
-- Animierter Sternenhimmel, Glas-Oberfläche, Neon-Akzente, eigenes Logo
-- Fortlaufendes Scrollen, Seiten-Miniaturen, Zoom (Strg+Mausrad), Text auswählen & kopieren
-- Werkzeuge: **Markieren** (rastet an Text ein), **Zeichnen**, **Text**, **Notizen**, **Radierer**, je 8 Farben
-- Volltextsuche mit leuchtenden Treffern
-- Rückgängig / Wiederholen (300 Schritte)
+- **Tabs**: beliebig viele PDFs gleichzeitig (Strg+T, Strg+W, Strg+Tab, Strg+1…9), Sitzung wird beim Start wiederhergestellt
+- Animierter Sternenhimmel, Glas-Oberfläche, Neon-Akzente, eigenes Logo – sparsam: 0 % CPU beim Lesen
+- Fortlaufendes Scrollen, Seiten-Miniaturen, Zoom (Strg+Mausrad), Text auswählen & kopieren, klickbare Links
+- Werkzeuge: **Markieren** (rastet an Text ein), **Zeichnen**, **Text**, **Notizen**, **Unterschrift**, **Schwärzen**, **Radierer**
+- **Seiten organisieren** (Seitenleiste): drehen, löschen, per Ziehen sortieren, Mehrfachauswahl, PDF einfügen, Auswahl als neue PDF
+- **Formulare ausfüllen** (Textfelder, Kästchen, Optionen, Listen) – Werte werden in die PDF gespeichert
+- **Sicheres Schwärzen**: Inhalte unter der Fläche werden entfernt, nicht nur überdeckt (Seite wird zum Bild)
+- **Texterkennung (OCR)** für Scans – lokal, offline, Deutsch + Englisch; danach durchsuch- und kopierbar
+- **Bilder → PDF** (JPG/PNG öffnen oder ins Fenster ziehen)
+- **Drucken**, **Export** als PNG-Bilder, Text (.txt) und Word (.docx, nur Text)
+- **Dokument-Info & Barrierefreiheits-Check** (Titel, Sprache, Text vorhanden, getaggt)
+- Volltextsuche mit leuchtenden Treffern, Rückgängig/Wiederholen – auch für Seitenumbau
 - Drag & Drop, zuletzt geöffnete Dateien, merkt sich die letzte Seite je Datei
+
+### Bewusst nicht enthalten
+Adobe-Cloud/Adobe Sign, Zertifikats-Signaturen, Passwort-Verschlüsselung und PDF/A-Konvertierung –
+dafür gibt es keine verlässliche freie Bibliothek; eine halbgare Lösung würde falsche Sicherheit vortäuschen.
 
 ## Autosave
 - Speichert **1,5 s nach der letzten Änderung** (einstellbar 0,5–10 s), spätestens alle 20 s.
@@ -48,7 +59,10 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.1.0 -Not
 | | |
 |---|---|
 | Strg+O / Strg+S / Strg+Umschalt+S | Öffnen / Speichern / Speichern unter |
-| V H P T N E | Auswählen, Markieren, Zeichnen, Text, Notiz, Radierer |
+| V H P T N U R E | Auswählen, Markieren, Zeichnen, Text, Notiz, Unterschrift, Schwärzen, Radierer |
+| Strg+T / Strg+W / Strg+Tab | Neuer Tab (öffnen) / Tab schließen / Tab wechseln |
+| Strg+P | Drucken |
+| Entf (Seitenleiste) | Ausgewählte Seiten löschen |
 | Strg+Z / Strg+Y | Rückgängig / Wiederholen |
 | Strg+F, Enter, Umschalt+Enter, F3 | Suchen |
 | Strg + / − / 0 | Zoom / an Breite anpassen |

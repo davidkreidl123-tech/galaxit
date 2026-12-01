@@ -5,7 +5,15 @@ const fs = require('fs');
 const fsp = fs.promises;
 
 // Testläufe (GALAXIT_SCREENSHOT) bekommen ein eigenes Profil, damit sie eine laufende Galaxit-Instanz nicht stören
-if (process.env.GALAXIT_SCREENSHOT) app.setPath('userData', path.join(app.getPath('temp'), 'galaxit-test-profile'));
+if (process.env.GALAXIT_SCREENSHOT) {
+  app.setPath('userData', process.env.GALAXIT_PROFILE || path.join(app.getPath('temp'), 'galaxit-test-profile'));
+  // Messläufe: Chromium-Schalter testweise setzen (z. B. "disable-gpu" oder "a=b,c")
+  if (process.env.GALAXIT_NOGPU) app.disableHardwareAcceleration();
+  for (const s of (process.env.GALAXIT_SWITCHES || '').split(',').filter(Boolean)) {
+    const [k, v] = s.split('=');
+    app.commandLine.appendSwitch(k, v);
+  }
+}
 
 const USER = app.getPath('userData');
 const BACKUP_DIR = path.join(USER, 'backups');
@@ -91,11 +99,15 @@ ipcMain.handle('get-pending-file', () => { const f = pendingFile; pendingFile = 
 
 ipcMain.handle('open-dialog', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'PDF öffnen',
-    filters: [{ name: 'PDF', extensions: ['pdf'] }],
-    properties: ['openFile'],
+    title: 'PDF oder Bilder öffnen',
+    filters: [
+      { name: 'PDF und Bilder', extensions: ['pdf', 'jpg', 'jpeg', 'png'] },
+      { name: 'PDF', extensions: ['pdf'] },
+      { name: 'Bilder', extensions: ['jpg', 'jpeg', 'png'] },
+    ],
+    properties: ['openFile', 'multiSelections'],
   });
-  return r.canceled ? null : r.filePaths[0];
+  return r.canceled ? null : r.filePaths;
 });
 
 ipcMain.handle('save-dialog', async (_e, defaultPath) => {
@@ -202,7 +214,48 @@ ipcMain.handle('update-install', async () => {
   setTimeout(() => win && win.close(), 200);
   return true;
 });
-ipcMain.handle('open-external', (_e, url) => updater.openReleasePage(url));
+// Nur Web- und Mail-Links nach außen öffnen (Links aus PDFs könnten sonst z. B. lokale Programme starten)
+ipcMain.handle('open-external', (_e, url) => {
+  if (/^(https?:|mailto:)/i.test(String(url))) shell.openExternal(url);
+});
+
+// Testläufe: Dialoge liefern feste Ziele im Testordner statt auf Eingaben zu warten
+const TEST_OUT = process.env.GALAXIT_SCREENSHOT ? process.env.GALAXIT_TEST_OUT : null;
+ipcMain.handle('choose-folder', async () => {
+  if (TEST_OUT) return TEST_OUT;
+  const r = await dialog.showOpenDialog(win, { title: 'Zielordner wählen', properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle('save-dialog-ext', async (_e, defaultPath, name, ext) => {
+  if (TEST_OUT) return path.join(TEST_OUT, path.basename(defaultPath));
+  const r = await dialog.showSaveDialog(win, { defaultPath, filters: [{ name, extensions: [ext] }] });
+  return r.canceled ? null : r.filePath;
+});
+ipcMain.handle('join-path', (_e, ...parts) => path.join(...parts));
+
+// Drucken: Seitenbilder in ein verstecktes Fenster laden und den Windows-Druckdialog öffnen
+ipcMain.handle('print-pages', async (_e, pages) => {
+  const dir = path.join(app.getPath('temp'), 'galaxit-print');
+  await fsp.rm(dir, { recursive: true, force: true });
+  await fsp.mkdir(dir, { recursive: true });
+  let html = '<!doctype html><meta charset="utf-8"><style>@page{margin:0}html,body{margin:0;background:#fff}'
+    + 'img{display:block;width:100%;height:100vh;object-fit:contain;page-break-after:always;break-after:page}'
+    + 'img:last-child{page-break-after:auto;break-after:auto}</style>';
+  for (let i = 0; i < pages.length; i++) {
+    const f = `p${String(i + 1).padStart(4, '0')}.jpg`;
+    await fsp.writeFile(path.join(dir, f), Buffer.from(pages[i]));
+    html += `<img src="${f}">`;
+  }
+  await fsp.writeFile(path.join(dir, 'print.html'), html);
+  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+  await pw.loadFile(path.join(dir, 'print.html'));
+  return new Promise((resolve) => {
+    pw.webContents.print({ silent: false, printBackground: true }, (ok, reason) => {
+      pw.destroy();
+      resolve({ ok, reason });
+    });
+  });
+});
 
 app.whenReady().then(() => {
   pendingFile = fileFromArgv(process.argv);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:">
+        content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:">
   <title>Galaxit</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -18,9 +18,7 @@
       <img src="../assets/logo.svg" alt="" class="brand-logo">
       <span class="wordmark">GALAXIT</span>
     </div>
-    <div class="doc-pill" id="docPill" hidden>
-      <span class="doc-name" id="docName"></span>
-    </div>
+    <div class="tabs" id="tabs"></div>
     <div class="sync" id="sync" data-state="idle" title="Autosave-Status">
       <span class="sync-orbit"><span class="sync-dot"></span></span>
       <span class="sync-text" id="syncText">Bereit</span>
@@ -54,6 +52,8 @@
       <button class="dbtn tool" data-tool="pen" data-tip="Zeichnen  P"></button>
       <button class="dbtn tool" data-tool="text" data-tip="Text  T"></button>
       <button class="dbtn tool" data-tool="note" data-tip="Notiz  N"></button>
+      <button class="dbtn tool" data-tool="sign" data-tip="Unterschreiben  U"></button>
+      <button class="dbtn tool" data-tool="redact" data-tip="Schwärzen  R"></button>
       <button class="dbtn tool" data-tool="eraser" data-tip="Radierer  E"></button>
     </div>
     <div class="dock-group swatches needs-doc" id="swatches"></div>
@@ -70,6 +70,7 @@
     </div>
     <div class="dock-sep"></div>
     <div class="dock-group">
+      <button class="dbtn needs-doc" data-cmd="menu" id="menuBtn" data-tip="Weitere Funktionen"></button>
       <button class="dbtn" data-cmd="settings" data-tip="Einstellungen"></button>
     </div>
   </nav>
@@ -86,11 +87,18 @@
 
   <main class="stage">
     <aside class="sidebar glass" id="sidebar" hidden>
-      <div class="sidebar-head">Seiten</div>
+      <div class="sidebar-head"><span>Seiten</span><span class="sel-info" id="selInfo"></span></div>
+      <div class="side-actions">
+        <button class="sbtn" data-cmd="rotL" data-tip="Auswahl nach links drehen"></button>
+        <button class="sbtn" data-cmd="rotR" data-tip="Auswahl nach rechts drehen"></button>
+        <button class="sbtn" data-cmd="delPages" data-tip="Auswahl löschen"></button>
+        <button class="sbtn" data-cmd="extract" data-tip="Auswahl als neue PDF"></button>
+        <button class="sbtn" data-cmd="insertPdf" data-tip="PDF nach aktueller Seite einfügen"></button>
+      </div>
+      <div class="muted side-hint">Strg/Umschalt-Klick: mehrere · Ziehen: sortieren</div>
       <div class="thumbs" id="thumbs"></div>
     </aside>
     <section class="viewer" id="viewer" tabindex="0">
-      <div class="pages" id="pages"></div>
     </section>
 
     <!-- Startbildschirm -->
@@ -152,6 +160,30 @@
       <div class="modal-foot">
         <button class="pill-btn ghost" data-cmd="openBackups">Backup-Ordner öffnen</button>
         <button class="pill-btn" data-cmd="settingsClose">Fertig</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schwärzen: Leiste zum Anwenden -->
+  <div class="redact-bar" id="redactBar" hidden>
+    <span id="redactInfo"></span>
+    <button class="pill-btn ghost" data-cmd="redactClear">Verwerfen</button>
+    <button class="pill-btn danger" data-cmd="redactApply">Endgültig schwärzen</button>
+  </div>
+
+  <!-- Unterschrift zeichnen -->
+  <div class="modal-backdrop" id="signDlg" hidden>
+    <div class="modal glass">
+      <div class="modal-head">
+        <img src="../assets/logo.svg" alt="" class="modal-logo">
+        <div><div class="modal-title">Deine Unterschrift</div><div class="muted">Mit Maus, Stift oder Finger zeichnen – wird für später gespeichert</div></div>
+      </div>
+      <canvas class="sign-pad" id="signPad"></canvas>
+      <div class="modal-foot">
+        <button class="pill-btn ghost" data-cmd="signClear">Neu</button>
+        <span style="flex:1"></span>
+        <button class="pill-btn ghost" data-cmd="signCancel">Abbrechen</button>
+        <button class="pill-btn" data-cmd="signSave">Übernehmen</button>
       </div>
     </div>
   </div>

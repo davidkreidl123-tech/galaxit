@@ -2,6 +2,8 @@
 // Anmerkungen werden als echte PDF-Annotationen mit Appearance-Streams geschrieben
 // (sichtbar in Acrobat, Edge, Chrome …). Jede trägt zusätzlich /GalaxitData mit
 // ihren Rohdaten, damit Galaxit sie beim nächsten Öffnen wieder bearbeiten kann.
+import { applyFormValues } from './docops.js';
+
 const { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFString, PDFHexString } = window.PDFLib;
 
 const KEY = 'GalaxitData';
@@ -52,8 +54,11 @@ export async function extractGalaxit(bytes) {
 }
 
 /** Baut die fertige PDF: Basis + aktuelle Anmerkungen. */
-export async function buildPdf(baseBytes, annots) {
+export async function buildPdf(baseBytes, annots, formValues = {}) {
   const doc = await PDFDocument.load(baseBytes, { updateMetadata: false });
+  // ausgefüllte Formularfelder eintragen (Feld-Darstellung wird von pdf-lib passend neu erzeugt)
+  let formsChanged = false;
+  try { formsChanged = applyFormValues(doc, formValues); } catch (e) { console.warn('Formular:', e); }
   const pages = doc.getPages();
   const ctx = doc.context;
   for (const a of annots) {
@@ -70,7 +75,7 @@ export async function buildPdf(baseBytes, annots) {
     arr.push(ref);
   }
   doc.setModificationDate(new Date());
-  return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: formsChanged });
 }
 
 // ------------------------------------------------------------------ Bausteine

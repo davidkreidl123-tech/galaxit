@@ -39,7 +39,8 @@ function drawStatic() {
 
 function frame(t) {
   raf = requestAnimationFrame(frame);
-  if (t - last < 40) return; // ~25 fps reicht und schont CPU/GPU
+  // Langsames Driften/Funkeln braucht nur ~15 fps; nur Sternschnuppen bekommen die volle Bildrate
+  if (t - last < (shooters.length ? 16 : 66)) return;
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   ctx.clearRect(0, 0, W, H);
   const speed = [2, 5, 10];
@@ -50,7 +51,7 @@ function frame(t) {
     const a = s.a * (0.65 + 0.35 * Math.sin(s.tw)) * (dim ? 0.55 : 1);
     drawStar(s, a);
   }
-  if (!dim && Math.random() < 0.004 && shooters.length < 2) {
+  if (!dim && Math.random() < 0.012 && shooters.length < 1) {
     shooters.push({ x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.4, vx: -(500 + Math.random() * 400), vy: 180 + Math.random() * 160, life: 1 });
   }
   shooters = shooters.filter((s) => s.life > 0);
@@ -68,19 +69,20 @@ function frame(t) {
 
 export function startStars(on = true) {
   window.addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) cancelAnimationFrame(raf);
-    else if (enabled) raf = requestAnimationFrame(frame);
-  });
+  // Minimiert oder ein anderes Programm im Vordergrund: Animation pausieren
+  document.addEventListener('visibilitychange', apply);
+  window.addEventListener('blur', () => { focused = false; apply(); });
+  window.addEventListener('focus', () => { focused = true; apply(); });
   resize();
   setStarsEnabled(on);
 }
 
 let wanted = true;
+let focused = document.hasFocus();
 function apply() {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Beim Lesen (dim) steht der Himmel still: keine Dauer-Neuzeichnung unter dem Dokument
-  enabled = wanted && !reduce && !dim;
+  enabled = wanted && !reduce && !dim && focused && !document.hidden;
   cancelAnimationFrame(raf);
   if (enabled) raf = requestAnimationFrame(frame); else drawStatic();
 }
