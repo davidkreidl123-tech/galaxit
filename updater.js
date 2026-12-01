@@ -74,6 +74,7 @@ async function installAndRestart({ dir, zip }) {
   const ps1 = path.join(dir, 'apply-update.ps1');
   const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
   const script = `
+Set-Content -LiteralPath ${q(path.join(dir, 'started.txt'))} -Value (Get-Date -Format o)
 $ErrorActionPreference = 'Stop'
 Start-Transcript -Path ${q(log)} -Force | Out-Null
 try {
@@ -100,16 +101,43 @@ try {
 } catch {
   Write-Output "FEHLER: $_"
 } finally {
+  try { Start-Process -FilePath ${q(exe)} -ArgumentList '--updated'; Write-Output 'Galaxit neu gestartet' }
+  catch { Write-Output "Neustart fehlgeschlagen: $_" }
   Stop-Transcript | Out-Null
-  Start-Process -FilePath ${q(exe)} -ArgumentList '--updated'
 }
 `;
   await fsp.writeFile(ps1, String.fromCharCode(0xFEFF) + script, 'utf8');
-  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps1], {
-    detached: true, stdio: 'ignore', windowsHide: true,
+  const slog = path.join(dir, 'spawn.log');
+  const started = path.join(dir, 'started.txt');
+  const note = (m) => { try { fs.appendFileSync(slog, `${new Date().toISOString()} ${m}\n`); } catch { /* */ } };
+  await fsp.rm(started, { force: true });
+  note(`launch installer via WMI for ${ps1}`);
+  // Warum so umständlich:
+  //  - Galaxit (Electron/Chromium) läuft in einem Windows-Job-Objekt: alle Kindprozesse werden beim
+  //    Beenden mitgerissen – ein normal gestarteter Installer stirbt also genau dann, wenn er loslegen soll.
+  //  - Mit detached:true entkommt er zwar, bekommt aber keine Konsole, und Windows PowerShell 5.1
+  //    beendet sich dann sofort mit Code 0, ohne das Skript auszuführen.
+  // Lösung: Windows selbst (WMI, Win32_Process.Create) startet den Installer. Er gehört dann nicht zu
+  // Galaxit, läuft aber in derselben Desktop-Sitzung, sodass das neu gestartete Galaxit sichtbar ist.
+  const inner = `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${ps1}"`;
+  const launch = `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(inner)} } | Out-Null`;
+  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', launch], {
+    stdio: 'ignore', windowsHide: true,
   });
+  let failed = null;
+  child.on('error', (e) => { failed = e; note(`error ${e.message}`); });
+  child.on('exit', (code, sig) => note(`exit code=${code} signal=${sig}`));
+  note(`pid ${child.pid}`);
   child.unref();
-  return true;
+  // erst weitermachen (und Galaxit schließen), wenn das Skript nachweislich läuft
+  for (let i = 0; i < 100; i++) {
+    if (fs.existsSync(started)) { note('script started'); return true; }
+    if (failed) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  note('script did NOT start');
+  try { child.kill(); } catch { /* */ }
+  throw new Error('Das Installationsprogramm ist nicht gestartet. Galaxit bleibt offen – bitte später erneut versuchen.');
 }
 
 function openReleasePage(url) { if (url) shell.openExternal(url); }

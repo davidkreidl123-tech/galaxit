@@ -81,8 +81,10 @@ function createWindow() {
     win.webContents.on('console-message', (_e, level, msg) => console.log(`[renderer:${level}] ${msg}`));
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
-        if (process.env.GALAXIT_EVAL) {
-          try { await win.webContents.executeJavaScript(process.env.GALAXIT_EVAL); } catch (err) { console.error(err); }
+        const code = process.env.GALAXIT_EVAL
+          || (process.env.GALAXIT_EVAL_FILE ? fs.readFileSync(process.env.GALAXIT_EVAL_FILE, 'utf8') : '');
+        if (code) {
+          try { await win.webContents.executeJavaScript(code); } catch (err) { console.error(err); }
           await new Promise((r) => setTimeout(r, Number(process.env.GALAXIT_WAIT || 3500)));
         }
         const img = await win.webContents.capturePage();
