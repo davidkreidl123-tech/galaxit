@@ -1,6 +1,6 @@
-# Baut Galaxit für macOS (Apple Silicon + Intel) und Linux (AppImage), testet die gebauten Apps
-# und hängt die Pakete an das GitHub-Release. Die Windows-Version lädt scripts/release.ps1 hoch.
-name: Release-Builds (macOS & Linux)
+# Baut den Windows-Installer, macOS (Apple Silicon + Intel) und Linux (AppImage), testet die gebauten
+# Apps und hängt die Pakete an das GitHub-Release. Das Windows-ZIP (für den Updater) lädt release.ps1 hoch.
+name: Release-Builds
 
 on:
   release:
@@ -18,6 +18,51 @@ env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Installer bauen
+        run: npm run dist:win
+      - name: Installer testen (still installieren, dann starten)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist-eb\Galaxit-Setup-*.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
+          $p.WaitForExit(300000) | Out-Null
+          # runAfterFinish startet Galaxit nach der Installation – für den Test beenden
+          Start-Sleep 5
+          Get-Process Galaxit -ErrorAction SilentlyContinue | Stop-Process -Force
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Galaxit.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Galaxit.exe nach der Installation nicht gefunden' }
+          "installiert: $($exe.FullName)"
+          $tests = ($env:GITHUB_WORKSPACE -replace '\\', '/') + '/tests'
+          (Get-Content tests/smoke-eval.js -Raw).Replace('__TESTS__', $tests) | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\eval.js"
+          $env:GALAXIT_SCREENSHOT = "$env:RUNNER_TEMP\galaxit-win.png"; $env:GALAXIT_PROFILE = "$env:RUNNER_TEMP\profile"
+          $env:GALAXIT_EVAL_FILE = "$env:RUNNER_TEMP\eval.js"; $env:GALAXIT_DELAY = '2500'; $env:GALAXIT_WAIT = '2500'
+          $g = Start-Process $exe.FullName -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\smoke.log" -RedirectStandardError "$env:RUNNER_TEMP\smoke-err.log"
+          $g.WaitForExit(240000) | Out-Null
+          Get-Content "$env:RUNNER_TEMP\smoke.log" | Select-String 'SMOKE'
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\smoke.log" -Pattern 'SMOKE RESULT pass' -Quiet)) { throw 'Rauchtest fehlgeschlagen' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-windows
+          path: ${{ runner.temp }}/galaxit-win.png
+          if-no-files-found: ignore
+      - name: An Release anhängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: gh release upload "$env:TAG" (Get-ChildItem dist-eb\Galaxit-Setup-*.exe).FullName --clobber
+
   mac:
     runs-on: macos-latest # Apple Silicon; baut arm64 und x64
     steps:

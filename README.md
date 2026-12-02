@@ -7,10 +7,15 @@ Neueste Version unter **[Releases](https://github.com/davidkreidl123-tech/galaxi
 
 | System | Datei | So geht's |
 |---|---|---|
-| **Windows** | `Galaxit-win-x64-vX.Y.Z.zip` | an einen Ort mit **kurzem Pfad** entpacken (z. B. `%LOCALAPPDATA%\Programs`) → `Galaxit\Galaxit.exe` |
+| **Windows** | **`Galaxit-Setup-X.Y.Z.exe`** | doppelklicken – installiert ohne Adminrechte, legt Desktop-Verknüpfung an, startet Galaxit |
+| Windows (portabel) | `Galaxit-win-x64-vX.Y.Z.zip` | erst **entpacken** (Rechtsklick → *Alle extrahieren*), dann `Galaxit\Galaxit.exe` – nicht direkt im ZIP starten |
 | **macOS** (Apple Silicon M1–M4) | `Galaxit-mac-arm64-vX.Y.Z.zip` | entpacken → `Galaxit.app` in **Programme** ziehen |
 | **macOS** (Intel) | `Galaxit-mac-x64-vX.Y.Z.zip` | wie oben |
 | **Linux** (x86-64) | `Galaxit-linux-x86_64-vX.Y.Z.AppImage` | `chmod +x Galaxit-*.AppImage` → starten |
+
+**Windows – erster Start:** Galaxit ist nicht digital signiert. Windows zeigt deshalb evtl.
+„Der Computer wurde durch Windows geschützt“ → *Weitere Informationen* → *Trotzdem ausführen*.
+Startet Galaxit nicht, steht der Grund in `%APPDATA%\galaxit\startup.log`.
 
 **macOS – erster Start:** Galaxit ist nicht bei Apple notariell beglaubigt (das kostet 99 $/Jahr).
 macOS warnt deshalb beim ersten Öffnen. Einmalig: *Systemeinstellungen → Datenschutz & Sicherheit →

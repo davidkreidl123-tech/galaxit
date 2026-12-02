@@ -17,6 +17,39 @@ if (process.env.GALAXIT_SCREENSHOT) {
 }
 
 const USER = app.getPath('userData');
+
+// ---------------------------------------------------------------- Startsicherheit
+// Startprotokoll: hilft, wenn Galaxit auf einem PC „gar nicht startet“
+const STARTLOG = path.join(USER, 'startup.log');
+function slog(msg) {
+  try {
+    fs.mkdirSync(USER, { recursive: true });
+    fs.appendFileSync(STARTLOG, `${new Date().toISOString()} ${msg}\n`);
+  } catch { /* egal */ }
+}
+try { if (fs.statSync(STARTLOG).size > 200000) fs.unlinkSync(STARTLOG); } catch { /* */ }
+slog(`start v${app.getVersion()} ${process.platform}-${process.arch} exe=${process.execPath}`);
+
+// Fehler nie verschlucken: Meldung anzeigen statt still zu verschwinden
+process.on('uncaughtException', (err) => {
+  slog(`FEHLER ${err && err.stack}`);
+  try { dialog.showErrorBox('Galaxit – unerwarteter Fehler', `${err && err.message}\n\nDetails stehen in:\n${STARTLOG}`); } catch { /* */ }
+});
+
+// Grafiktreiber-Probleme: nach einem GPU-Absturz beim nächsten Start ohne Grafikbeschleunigung
+const NOGPU_FLAG = path.join(USER, 'disable-gpu');
+if (fs.existsSync(NOGPU_FLAG)) { app.disableHardwareAcceleration(); slog('Grafikbeschleunigung aus (nach früherem GPU-Absturz)'); }
+let gpuCrashes = 0;
+app.on('child-process-gone', (_e, d) => {
+  slog(`Prozess beendet: ${d.type} ${d.reason} ${d.exitCode}`);
+  if (d.type === 'GPU' && d.reason !== 'clean-exit' && !fs.existsSync(NOGPU_FLAG) && ++gpuCrashes >= 2) {
+    try { fs.writeFileSync(NOGPU_FLAG, new Date().toISOString()); } catch { /* */ }
+    slog('GPU mehrfach abgestürzt -> Neustart ohne Grafikbeschleunigung');
+    app.relaunch();
+    app.exit(0);
+  }
+});
+
 const BACKUP_DIR = path.join(USER, 'backups');
 const SETTINGS = path.join(USER, 'settings.json');
 const MAX_BACKUPS = 30;
@@ -45,6 +78,7 @@ if (!app.requestSingleInstanceLock()) {
     const f = fileFromArgv(argv);
     if (win) {
       if (win.isMinimized()) win.restore();
+      win.show(); // falls das Fenster (noch) unsichtbar ist
       win.focus();
       if (f) win.webContents.send('open-path', f);
     }
@@ -80,7 +114,19 @@ function createWindow() {
     ]));
   } else win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { slog('Fenster bereit'); win.show(); });
+  // Sicherheitsnetz: auf manchen PCs (Grafiktreiber, Remote-Desktop) kommt „ready-to-show“ nie –
+  // dann das Fenster trotzdem zeigen, statt unsichtbar im Hintergrund zu laufen
+  setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) { slog('Fenster per Zeitlimit angezeigt'); win.show(); } }, 4000);
+  win.webContents.on('render-process-gone', (_e, d) => {
+    slog(`Oberfläche abgestürzt: ${d.reason}`);
+    if (d.reason === 'clean-exit') return;
+    const r = dialog.showMessageBoxSync(win, {
+      type: 'error', title: 'Galaxit', buttons: ['Neu laden', 'Beenden'],
+      message: 'Die Galaxit-Oberfläche ist abgestürzt.', detail: 'Deine Dokumente wurden automatisch gespeichert.',
+    });
+    if (r === 0) win.reload(); else { allowClose = true; app.quit(); }
+  });
 
   // Schließen erst, wenn der Renderer ungespeicherte Änderungen gesichert hat
   let allowClose = false;

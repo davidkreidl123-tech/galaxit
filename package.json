@@ -1,7 +1,7 @@
 {
   "name": "galaxit",
   "productName": "Galaxit",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Galaxit - PDF-Reader im Weltraum-Look mit Autosave",
   "main": "main.js",
   "author": "davidkreidl123-tech",
@@ -16,7 +16,8 @@
     "install-app": "powershell -ExecutionPolicy Bypass -File scripts/install.ps1",
     "icon": "node scripts/build-icon.js",
     "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
-    "dist:linux": "electron-builder --linux --x64 --publish never"
+    "dist:linux": "electron-builder --linux --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "docx": "^9.1.0",
@@ -36,7 +37,7 @@
   "build": {
     "appId": "io.github.davidkreidl123tech.galaxit",
     "productName": "Galaxit",
-    "copyright": "Copyright Â© 2026 davidkreidl123-tech",
+    "copyright": "Copyright Ã‚Â© 2026 davidkreidl123-tech",
     "asar": false,
     "directories": {
       "output": "dist-eb"
@@ -77,6 +78,22 @@
       "category": "Office",
       "synopsis": "PDF-Reader im Weltraum-Look mit Autosave",
       "artifactName": "Galaxit-linux-x86_64-v${version}.${ext}"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Galaxit-Setup-${version}.exe",
+      "shortcutName": "Galaxit",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
     }
   }
 }
