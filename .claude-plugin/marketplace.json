@@ -1,0 +1,14 @@
+{
+  "name": "galaxit",
+  "owner": { "name": "davidkreidl123-tech" },
+  "metadata": { "description": "Claude-Plugin für Galaxit (PDF-Reader mit Autosave)" },
+  "plugins": [
+    {
+      "name": "galaxit",
+      "source": "./claude-plugin",
+      "description": "Claude arbeitet direkt in Galaxit: PDFs lesen, markieren, kommentieren, Formulare ausfüllen, Seiten umbauen.",
+      "version": "1.0.0",
+      "category": "productivity"
+    }
+  ]
+}

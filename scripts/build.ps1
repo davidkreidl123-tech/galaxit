@@ -25,7 +25,7 @@ Copy-Item "$root\node_modules\tesseract.js\dist\tesseract.min.js", "$root\node_m
 Copy-Item "$root\node_modules\tesseract.js-core\*.js", "$root\node_modules\tesseract.js-core\*.wasm" "$app\node_modules\tesseract.js-core\"
 [ordered]@{ name = 'galaxit'; productName = 'Galaxit'; version = $ver; main = 'main.js'; galaxit = $pkg.galaxit } |
   ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$app\package.json"
-Copy-Item "$root\main.js", "$root\preload.js", "$root\updater.js" $app
+Copy-Item "$root\main.js", "$root\preload.js", "$root\updater.js", "$root\agent-bridge.js" $app
 Copy-Item "$root\renderer", "$root\assets" $app -Recurse
 foreach ($d in 'build', 'cmaps', 'standard_fonts') { Copy-Item "$root\node_modules\pdfjs-dist\$d" "$app\node_modules\pdfjs-dist" -Recurse }
 Copy-Item "$root\node_modules\pdf-lib\dist" "$app\node_modules\pdf-lib" -Recurse

@@ -27,5 +27,6 @@ contextBridge.exposeInMainWorld('galaxit', {
   saveDialogExt: (p, name, ext) => ipcRenderer.invoke('save-dialog-ext', p, name, ext),
   joinPath: (...parts) => ipcRenderer.invoke('join-path', ...parts),
   printPages: (pages) => ipcRenderer.invoke('print-pages', pages),
+  agentBridge: (on) => ipcRenderer.invoke('agent-bridge', on),
   onUpdateStatus: (cb) => ipcRenderer.on('update-status', (_e, s) => cb(s)),
 });

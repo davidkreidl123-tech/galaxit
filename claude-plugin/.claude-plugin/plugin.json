@@ -1,0 +1,16 @@
+{
+  "name": "galaxit",
+  "version": "1.0.0",
+  "description": "Claude arbeitet direkt in Galaxit: PDFs öffnen, lesen, durchsuchen, markieren, kommentieren, Formulare ausfüllen, Seiten umbauen, Texterkennung – live sichtbar, mit Autosave und Rückgängig.",
+  "author": { "name": "davidkreidl123-tech" },
+  "homepage": "https://github.com/davidkreidl123-tech/galaxit",
+  "repository": "https://github.com/davidkreidl123-tech/galaxit",
+  "license": "MIT",
+  "keywords": ["pdf", "reader", "annotations", "forms", "galaxit"],
+  "mcpServers": {
+    "galaxit": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/mcp.js"]
+    }
+  }
+}

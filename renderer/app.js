@@ -2,6 +2,7 @@
 //  GALAXIT – PDF-Reader mit Autosave
 // ============================================================
 import * as pdfjsLib from '../node_modules/pdfjs-dist/build/pdf.mjs';
+import { installAgent } from './agent.js';
 import { hydrateIcons, icon } from './icons.js';
 import { startStars, setStarsEnabled, setStarsDim } from './stars.js';
 import { extractGalaxit, buildPdf } from './pdfio.js';
@@ -62,7 +63,10 @@ function toast(msg, kind = '') {
 
 function persistSettings() { api.saveSettings(S.settings).catch(() => {}); }
 
+// Während Claude (Plugin) einen Befehl ausführt, gelten Rückfragen als bestätigt – Claude hat sie ausdrücklich angefordert
+let agentAuto = 0;
 function modal({ title, text = '', input = false, password = false, ok = 'OK', cancel = 'Abbrechen' }) {
+  if (agentAuto > 0) return Promise.resolve(input ? '' : true);
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'modal-backdrop';
@@ -204,6 +208,10 @@ async function saveAs() {
   if (S.readOnlyReason === 'encrypted') return toast('Passwortgeschützte PDFs können nicht neu gespeichert werden.', 'warn');
   const p = await api.saveDialog(S.path || S.name);
   if (!p) return false;
+  return saveTo(p);
+}
+/** Aktives Dokument als neue Datei speichern und ab jetzt mit ihr weiterarbeiten */
+async function saveTo(p) {
   try {
     const bytes = await buildPdf(S.baseBytes, S.annots, S.formValues);
     await api.writeFile(p, bytes);
@@ -1439,11 +1447,13 @@ function openSettings() {
   $('#optDelayLabel').textContent = `${s.delay}s`;
   $('#optBackup').checked = s.backup;
   $('#optStars').checked = s.stars;
+  $('#optAgent').checked = s.agentBridge !== false;
   $('#settings').hidden = false;
 }
 $('#optAutosave').onchange = (e) => { S.settings.autosave = e.target.checked; persistSettings(); if (S.settings.autosave && S.dirty) save(); refreshSync(); };
 $('#optDelay').oninput = (e) => { S.settings.delay = +e.target.value; $('#optDelayLabel').textContent = `${S.settings.delay}s`; persistSettings(); };
 $('#optBackup').onchange = (e) => { S.settings.backup = e.target.checked; persistSettings(); };
+$('#optAgent').onchange = async (e) => { S.settings.agentBridge = e.target.checked; persistSettings(); await api.agentBridge(e.target.checked); };
 $('#optStars').onchange = (e) => { S.settings.stars = e.target.checked; setStarsEnabled(S.settings.stars); persistSettings(); };
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; });
 
@@ -2046,6 +2056,15 @@ api.onOpenPath((p) => openMany([p]));
   const pending = await api.getPendingFile();
   if (pending) openMany([pending]);
 })();
+
+// Claude-Plugin
+installAgent({
+  S, api, toast, getText, charX, measure, addAnnot, removeAnnot, undo, redo, queueOp, applyPlan, basePlan,
+  extractPages, runOcr, applyRedactions, updateRedactBar, gotoPage, runSearch, openPath, closeTab, activateTab, save, saveTo,
+  documentText, markDirty, redraw, renderAnnotationLayer, renderTabs,
+  openSearchUi(term) { $('#searchbar').hidden = false; $('#searchInput').value = term; runSearch(term); },
+  auto: async (fn) => { agentAuto++; try { return await fn(); } finally { agentAuto--; } },
+});
 
 // Test-/Debug-Zugriff (vom Testlauf per GALAXIT_EVAL genutzt)
 window.__galaxitApi = {

@@ -494,3 +494,10 @@ body.has-doc .welcome { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; }
 }
+
+/* Claude-Plugin: Hinweis, wenn Claude gerade arbeitet */
+.agent-pill { position: fixed; left: 50%; top: 124px; transform: translate(-50%, -10px); z-index: 60; pointer-events: none;
+  padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
+  color: #07021a; background: linear-gradient(90deg, #3ef0ff, #9b7bff 60%, #ff5fd2); box-shadow: 0 6px 24px rgba(120, 90, 255, .4);
+  opacity: 0; transition: opacity .25s, transform .25s; }
+.agent-pill.on { opacity: 1; transform: translate(-50%, 0); }

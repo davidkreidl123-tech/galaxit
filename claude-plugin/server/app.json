@@ -1,0 +1,7 @@
+{
+  "id": "galaxit",
+  "productName": "Galaxit",
+  "version": "1.0.0",
+  "repo": "davidkreidl123-tech/galaxit",
+  "instructions": "Steuert Galaxit, einen PDF-Reader mit Autosave. Markierungen, Notizen, Texte, Formularwerte und Seitenumbauten landen sofort in der offenen PDF und werden nach ~1,5 s automatisch gespeichert; der Benutzer sieht alles live und kann mit Strg+Z rückgängig machen. Seiten sind 1-basiert, Koordinaten in PDF-Punkten mit Ursprung unten links."
+}

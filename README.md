@@ -34,6 +34,20 @@ lädt das ZIP mit Fortschrittsbalken → **Neu starten & installieren** speicher
 beendet Galaxit, tauscht die Dateien aus (mit Rollback bei Fehlern) und startet neu.
 Manuell: Einstellungen → *Nach Updates suchen*.
 
+## Claude-Plugin: Claude arbeitet direkt in Galaxit
+Mit dem Plugin kann Claude (Claude Code / Claude-Desktop-App) im laufenden Galaxit arbeiten – PDFs öffnen und lesen, Textstellen markieren, Notizen und Text einfügen, Formulare ausfüllen, Seiten drehen/löschen/verschieben/extrahieren, Texterkennung und Schwärzen.
+Du siehst jede Änderung live, Autosave speichert sie, und Strg+Z macht sie rückgängig.
+
+**Installieren** (in Claude Code eingeben):
+```
+/plugin marketplace add davidkreidl123-tech/galaxit
+/plugin install galaxit@galaxit
+```
+Voraussetzungen: Galaxit ist installiert und [Node.js](https://nodejs.org) ist vorhanden. Läuft Galaxit nicht, startet das Plugin es selbst.
+
+**Sicherheit:** Galaxit öffnet dafür nur eine lokale Schnittstelle (127.0.0.1, zufälliger Port, geheimer Schlüssel in
+`%APPDATA%\galaxit\agent-bridge.json`). Abschalten: Einstellungen → „Claude-Zugriff“.
+
 ## Entwickeln
 ```powershell
 npm install

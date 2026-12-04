@@ -56,6 +56,7 @@ const MAX_BACKUPS = 30;
 
 let win = null;
 let pendingFile = null;
+const bridge = require('./agent-bridge').create({ app, getWindow: () => win, userDir: USER });
 
 function fileFromArgv(argv) {
   const f = argv.slice(1).find((a) => /\.(pdf|jpe?g|png)$/i.test(a) && fs.existsSync(a));
@@ -266,6 +267,8 @@ ipcMain.handle('app-info', () => ({
   canAutoUpdate: updater.canAutoUpdate(),
   justUpdated: process.argv.includes('--updated'),
 }));
+// Claude-Plugin: lokale Agent-Brücke an/aus
+ipcMain.handle('agent-bridge', (_e, on) => { if (on === true) bridge.start(); else if (on === false) bridge.stop(); return bridge.running(); });
 ipcMain.handle('update-check', () => checkForUpdates(true));
 ipcMain.handle('update-download', async () => {
   const info = lastUpdate && lastUpdate.available ? lastUpdate : await updater.check();
@@ -326,6 +329,9 @@ ipcMain.handle('print-pages', async (_e, pages) => {
 app.whenReady().then(() => {
   pendingFile = pendingFile || fileFromArgv(process.argv); // macOS: evtl. schon per open-file gesetzt
   createWindow();
+  let st = {};
+  try { st = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch { /* erste Ausführung */ }
+  if (st.agentBridge !== false) bridge.start();
   if (app.isPackaged && !process.env.GALAXIT_SCREENSHOT) {
     setTimeout(() => checkForUpdates(false), 6000);
     setInterval(() => checkForUpdates(false), 6 * 60 * 60 * 1000);
