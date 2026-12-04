@@ -304,7 +304,7 @@ async function loadDocument({ path, name, bytes, writable = true, isNew = false 
 /** Aktives Dokument sichern und auslagern (Seiten-Bitmaps werden freigegeben). */
 async function stashActive() {
   if (S.active < 0 || !S.tabs[S.active]) return;
-  document.querySelector('.text-editor')?.blur();
+  finishTextEditor();
   hideNotePop(true);
   if (S.saving) await S.savingPromise;
   if (S.dirty && S.path && !S.readOnly && S.settings.autosave) await save();
@@ -351,7 +351,7 @@ function afterSwitch() {
 async function closeTab(i) {
   if (!S.tabs[i]) return;
   if (i !== S.active) await activateTab(i);
-  document.querySelector('.text-editor')?.blur();
+  finishTextEditor();
   hideNotePop(true);
   if (S.saving) await S.savingPromise;
   if (S.dirty && !S.readOnly) {
@@ -1162,12 +1162,12 @@ function bindPageEvents(p) {
       drag = { pts: [[x, y]], path: el('path', { fill: 'none', stroke: c, 'stroke-width': S.settings.penWidth * S.zoom, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: `filter: drop-shadow(0 0 3px ${c})` }, p.svg) };
       drag.path.setAttribute('d', smoothD(drag.pts));
     } else if (S.tool === 'text') {
+      // Textfeld erst nach dem Loslassen öffnen: während die Maus gedrückt ist, verliert Chromium sonst den Eingabefokus
       e.preventDefault();
-      openTextEditor(p, x, y);
+      drag = { textAt: [x, y] };
     } else if (S.tool === 'note') {
-      const [px, py] = pdfPt(p, x - 4, y - 4);
-      const a = addAnnot({ type: 'note', page: p.index, x: px, y: py, text: '', color: S.settings.colors.note });
-      showNotePop(a, true);
+      e.preventDefault();
+      drag = { noteAt: [x, y] }; // Notiz erst beim Loslassen öffnen (sonst geht der Tastaturfokus verloren)
     }
   });
   p.catcher.addEventListener('pointermove', (e) => {
@@ -1187,7 +1187,13 @@ function bindPageEvents(p) {
     if (!drag) return;
     const d = drag; drag = null;
     const [x, y] = localXY(p, e);
-    if (d.redact) {
+    if (d.textAt) {
+      openTextEditor(p, d.textAt[0], d.textAt[1]);
+    } else if (d.noteAt) {
+      const [px, py] = pdfPt(p, d.noteAt[0] - 4, d.noteAt[1] - 4);
+      const a = addAnnot({ type: 'note', page: p.index, x: px, y: py, text: '', color: S.settings.colors.note });
+      showNotePop(a, true);
+    } else if (d.redact) {
       d.rect.remove();
       if (Math.abs(x - d.x0) < 4 || Math.abs(y - d.y0) < 4) return;
       const [ax, ay] = pdfPt(p, d.x0, d.y0), [bx, by] = pdfPt(p, x, y);
@@ -1286,8 +1292,10 @@ function measure(text, size) {
   return Math.max(...text.split('\n').map((l) => c.measureText(l).width));
 }
 
+/** offenes Textfeld übernehmen – direkt, nicht über blur (das feuert in einem nicht fokussierten Fenster nicht) */
+function finishTextEditor() { document.querySelector('.text-editor')?._commit?.(true); }
 function openTextEditor(p, vx, vy, existing) {
-  document.querySelector('.text-editor')?.blur();
+  finishTextEditor();
   const size = existing?.size || 14;
   const color = existing?.color || S.settings.colors.text;
   const ta = document.createElement('textarea');
@@ -1326,6 +1334,7 @@ function openTextEditor(p, vx, vy, existing) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commit(true);
   });
   ta.addEventListener('blur', () => commit(true));
+  ta._commit = commit;
   p.el.append(ta);
   fit();
   setTimeout(() => ta.focus(), 0);
@@ -1476,7 +1485,7 @@ async function startUpdate() {
   if (U.phase === 'ready') {
     $('#updateBtn').disabled = true;
     $('#updateBtn').textContent = 'Startet neu…';
-    document.querySelector('.text-editor')?.blur();
+    finishTextEditor();
     hideNotePop(true);
     await flush();
     try { await api.installUpdate(); } catch (e) { toast(e.message, 'err'); $('#updateBtn').disabled = false; }
@@ -2013,7 +2022,7 @@ api.onBeforeClose(async () => {
       const dirty = i === S.active ? S.dirty : S.tabs[i].state.dirty;
       if (!dirty) continue;
       await activateTab(i);
-      document.querySelector('.text-editor')?.blur();
+      finishTextEditor();
       hideNotePop(true);
       if (S.saving) await S.savingPromise;
       if (!S.dirty || S.readOnly) continue;

@@ -267,6 +267,30 @@ ipcMain.handle('app-info', () => ({
   canAutoUpdate: updater.canAutoUpdate(),
   justUpdated: process.argv.includes('--updated'),
 }));
+// Testmodus: echte Maus-/Tastatureingaben einspeisen – nur wenn GALAXIT_SCREENSHOT gesetzt ist
+ipcMain.handle('test-input', async (_e, steps) => {
+  if (!process.env.GALAXIT_SCREENSHOT || !win) return false;
+  const wc = win.webContents;
+  const pause = (ms = 25) => new Promise((r) => setTimeout(r, ms));
+  for (const s of steps) {
+    if (s.click) {
+      const [x, y] = s.click;
+      wc.sendInputEvent({ type: 'mouseMove', x, y });
+      wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+      await pause(s.hold || 60);
+      wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
+    } else if (s.text) {
+      for (const ch of s.text) {
+        wc.sendInputEvent({ type: 'keyDown', keyCode: ch }); wc.sendInputEvent({ type: 'char', keyCode: ch }); wc.sendInputEvent({ type: 'keyUp', keyCode: ch });
+        await pause();
+      }
+    } else if (s.wait) await pause(s.wait);
+    await pause();
+  }
+  await pause(150);
+  return true;
+});
+
 // Claude-Plugin: lokale Agent-Brücke an/aus
 ipcMain.handle('agent-bridge', (_e, on) => { if (on === true) bridge.start(); else if (on === false) bridge.stop(); return bridge.running(); });
 ipcMain.handle('update-check', () => checkForUpdates(true));
